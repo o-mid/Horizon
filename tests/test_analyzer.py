@@ -385,6 +385,32 @@ def test_analyze_item_malformed_json_result_uses_fallback(result):
     assert item.processing.analysis.tags == []
 
 
+@pytest.mark.parametrize("score", [True, False], ids=["true", "false"])
+def test_analyze_item_rejects_boolean_scores(score):
+    responses = iter(
+        [
+            json.dumps({"score": score, "reason": "flag", "summary": "Flag", "tags": []}),
+            json.dumps({"score": 8, "reason": "Relevant", "summary": "A useful update", "tags": []}),
+        ]
+    )
+    requests = []
+
+    async def complete(**kwargs):
+        requests.append(kwargs)
+        return next(responses)
+
+    item = _make_item("rss:test:boolean-score")
+    asyncio.run(
+        ContentAnalyzer(SimpleNamespace(complete=complete), PROFILES)._analyze_item(item)
+    )
+
+    assert len(requests) == 2
+    assert item.processing is not None
+    assert item.processing.analysis is not None
+    assert item.processing.analysis.score == 8
+    assert item.processing.analysis.reason == "Relevant"
+
+
 def test_auto_profile_classification_runs_before_analysis():
     responses = iter(
         [

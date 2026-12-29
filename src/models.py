@@ -79,6 +79,13 @@ class ContentAnalysis(BaseModel):
     summary: str
     tags: List[str] = Field(default_factory=list)
 
+    @field_validator("score", mode="before")
+    @classmethod
+    def reject_boolean_score(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("score must be a number from 0 to 10")
+        return value
+
 
 class ArtifactSource(BaseModel):
     """External source used while producing an artifact."""
