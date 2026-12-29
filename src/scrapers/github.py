@@ -196,9 +196,9 @@ class GitHubScraper(BaseScraper):
             items = []
             has_recent_events = False
             for event in response.json():
-                created_at = datetime.fromisoformat(
-                    event["created_at"].replace("Z", "+00:00")
-                )
+                created_at = self._parse_github_timestamp(event.get("created_at"))
+                if created_at is None:
+                    continue
                 if created_at < since:
                     continue
                 # Even untracked event types tell us the page is still in the window.
@@ -227,7 +227,9 @@ class GitHubScraper(BaseScraper):
         """
         event_type = event["type"]
         event_id = event["id"]
-        created_at = datetime.fromisoformat(event["created_at"].replace("Z", "+00:00"))
+        created_at = self._parse_github_timestamp(event.get("created_at"))
+        if created_at is None:
+            return None
         username = source.username
 
         repo_name = event["repo"]["name"]
@@ -306,10 +308,8 @@ class GitHubScraper(BaseScraper):
             # Authenticated listings can include drafts without a publication date.
             if release.get("draft") or not release.get("published_at"):
                 continue
-            published_at = datetime.fromisoformat(
-                release["published_at"].replace("Z", "+00:00")
-            )
-            if published_at < since:
+            published_at = self._parse_github_timestamp(release.get("published_at"))
+            if published_at is None or published_at < since:
                 continue
             items.append(ContentItem(
                 id=self._generate_id("github", "release", str(release["id"])),
@@ -329,3 +329,12 @@ class GitHubScraper(BaseScraper):
             ))
 
         return items
+
+    @staticmethod
+    def _parse_github_timestamp(value: object) -> Optional[datetime]:
+        if not isinstance(value, str) or not value:
+            return None
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None

@@ -129,3 +129,15 @@ def test_user_event_failure_preserves_completed_pages(failed_page):
     assert result.status == ("failure" if failed_page == 1 else "partial_failure")
     assert "503" in result.failures["torvalds"]
     assert [item.id for item in result.items] == ([] if failed_page == 1 else ["github:event:1"])
+
+
+def test_user_events_skip_unparseable_timestamps_and_keep_valid_events():
+    valid = _push_event({"ref": "refs/heads/main"})
+    invalid = {**valid, "id": "2", "created_at": "not-a-date"}
+    missing = {k: v for k, v in valid.items() if k != "created_at"}
+    missing["id"] = "3"
+
+    result = _fetch_events([valid, invalid, missing])
+
+    assert result.status == "success"
+    assert [item.id for item in result.items] == ["github:event:1"]
