@@ -2,7 +2,7 @@
 
 import logging
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .client import AIClient
 from .errors import AIProviderUnavailableError
@@ -21,6 +21,13 @@ class ClassificationResponse(BaseModel):
     profile: str
     confidence: float = Field(ge=0, le=1)
     reason: str
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def reject_boolean_confidence(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("confidence must be a number from 0 to 1")
+        return value
 
 
 class ContentClassifier:

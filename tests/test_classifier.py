@@ -1,4 +1,5 @@
 import asyncio
+import json
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -149,6 +150,32 @@ def test_invalid_candidate_list_does_not_fall_back_to_unrestricted_routing(candi
 
     with pytest.raises(ValueError, match="profile candidate"):
         asyncio.run(ContentClassifier(SimpleNamespace(), PROFILES).resolve(item))
+
+
+@pytest.mark.parametrize("confidence", [True, False], ids=["true", "false"])
+def test_boolean_classification_confidence_falls_back_to_the_default_profile(confidence):
+    async def complete(**kwargs):
+        return json.dumps(
+            {"profile": "finance-news", "confidence": confidence, "reason": "flag"}
+        )
+
+    item = ContentItem(
+        id="rss:test:boolean-confidence",
+        source_type=SourceType.RSS,
+        title="A release",
+        url="https://example.com/item",
+        published_at=datetime.now(timezone.utc),
+        profile="auto",
+    )
+
+    profile = asyncio.run(
+        ContentClassifier(SimpleNamespace(complete=complete), BASE_PROFILES).resolve(item)
+    )
+
+    assert profile.id == "tech-news"
+    assert item.processing is not None
+    assert item.processing.classification.profile == "tech-news"
+    assert item.processing.classification.confidence == 0
 
 
 def test_candidate_classification_failure_falls_back_within_candidates():
