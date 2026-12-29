@@ -158,11 +158,21 @@ class RunStore:
                 logger.warning("Skipping invalid run metadata: %s", run_dir.name)
                 continue
 
+            run_id = meta.get("run_id", run_dir.name)
+            if not isinstance(run_id, str) or run_id != run_dir.name:
+                logger.warning("Skipping invalid run metadata: %s", run_dir.name)
+                continue
+            try:
+                self._run_path(run_id)
+            except ValueError:
+                logger.warning("Skipping invalid run metadata: %s", run_dir.name)
+                continue
+
             created = meta.get("created_at") or ""
             updated = meta.get("updated_at") or created
             entries.append(
                 {
-                    "run_id": meta.get("run_id", run_dir.name),
+                    "run_id": run_id,
                     "created_at": created,
                     "updated_at": updated,
                     "meta": meta,

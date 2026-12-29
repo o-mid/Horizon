@@ -13,6 +13,20 @@ def test_corrupt_run_metadata_does_not_hide_healthy_runs(tmp_path, broken):
     assert [run["run_id"] for run in store.list_runs()] == [good]
 
 
+@pytest.mark.parametrize("run_id", ["other-id", "../escape", "bad id"])
+def test_mismatched_or_invalid_run_id_does_not_hide_healthy_runs(tmp_path, run_id):
+    store = RunStore(tmp_path)
+    good = store.create_run("healthy")
+    bad_dir = tmp_path / "copied"
+    bad_dir.mkdir()
+    (bad_dir / "meta.json").write_text(
+        '{"run_id": "%s", "created_at": "2026-12-31T00:00:00+00:00", "updated_at": "2026-12-31T00:00:00+00:00"}'
+        % run_id,
+        encoding="utf-8",
+    )
+    assert [run["run_id"] for run in store.list_runs()] == [good]
+
+
 def test_unreadable_run_metadata_does_not_hide_healthy_runs(tmp_path, monkeypatch):
     from pathlib import Path
     store = RunStore(tmp_path)
